@@ -134,10 +134,13 @@ export async function findInstalls(query: string) {
         // The 8 characters someone reads off the /config panel.
         { id: { startsWith: q.toLowerCase() } },
         { note: { contains: q, mode: "insensitive" } },
+        // The channel they came in through, so "HNLAUNCH" finds its cohort.
+        { redemption: { code: { code: { equals: q, mode: "insensitive" } } } },
       ],
     },
     orderBy: { lastSeenAt: "desc" },
     take: 20,
+    select: INSTALL_COLUMNS,
   });
   return decorate(rows);
 }
@@ -199,28 +202,46 @@ function decorate<T extends { serialCipher: string | null; lastSeenAt: Date }>(
   return rows.map((row) => withFreshness(withSerial(row), now));
 }
 
-export async function listInstalls() {
-  const rows = await prisma.install.findMany({
-    orderBy: { lastSeenAt: "desc" },
+/**
+ * Shared by the list and the lookup, so a row means the same thing however you
+ * arrived at it — the invite column in particular, which was easy to add to one
+ * query and forget in the other.
+ */
+const INSTALL_COLUMNS = {
+  id: true,
+  idSource: true,
+  serialCipher: true,
+  note: true,
+  version: true,
+  build: true,
+  channel: true,
+  osVersion: true,
+  arch: true,
+  firstSeenAt: true,
+  lastSeenAt: true,
+  status: true,
+  statusMessage: true,
+  betaExpiresAtOverride: true,
+  betaRefreshedAt: true,
+  betaRefreshCount: true,
+  supersededById: true,
+  /** Which channel this Mac came in through, or null for a pre-1.17 install. */
+  redemption: {
     select: {
-      id: true,
-      idSource: true,
-      serialCipher: true,
-      note: true,
-      version: true,
-      build: true,
-      channel: true,
-      osVersion: true,
-      arch: true,
-      firstSeenAt: true,
-      lastSeenAt: true,
-      status: true,
-      statusMessage: true,
-      betaExpiresAtOverride: true,
-      betaRefreshedAt: true,
-      betaRefreshCount: true,
-      supersededById: true,
+      redeemedAt: true,
+      code: { select: { code: true, label: true } },
     },
+  },
+} as const;
+
+/** `code` filters to one channel's cohort — the link from /admin/invites. */
+export async function listInstalls(code?: string) {
+  const rows = await prisma.install.findMany({
+    where: code
+      ? { redemption: { code: { code: { equals: code, mode: "insensitive" } } } }
+      : undefined,
+    orderBy: { lastSeenAt: "desc" },
+    select: INSTALL_COLUMNS,
   });
   return decorate(rows);
 }

@@ -1,6 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { encryptSerial } from "@/lib/serial";
+import {
+  type InstallIdentity,
+  isPlainObject,
+  parseInstallIdentity,
+  timestamp,
+} from "@/lib/wire";
 
 /**
  * Trace's install check-in.
@@ -74,11 +80,6 @@ export const CANONICAL_VERBS = new Set([
 /** Typed by a person, driven by an agent over MCP, or spoken. */
 export const SOURCES = new Set(["ui", "agent", "voice"]);
 
-const ID_SOURCES = new Set(["serial", "uuid", "random"]);
-const CHANNELS = new Set(["beta", "public"]);
-
-/** `install_id` is 128 bits of hex we generated — anything else is junk. */
-const INSTALL_ID_RE = /^[0-9a-f]{32}$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Bounds a single request. A year of heavy use is a few hundred rows. */
@@ -102,19 +103,15 @@ export type CommandRow = {
   count: number;
 };
 
-export type Heartbeat = {
-  installId: string;
-  idSource: string;
-  /** The hardware serial, plain on the wire and encrypted before it is stored. */
-  serial: string | null;
-  version: string;
-  build: string;
-  channel: string;
-  osVersion: string;
-  arch: string;
-  firstSeenAt: Date;
+export type Heartbeat = InstallIdentity & {
   betaExpiresAt: Date | null;
   betaState: string | null;
+  /**
+   * The code this install unlocked with, as the app remembers it. Null for
+   * anyone who unlocked under the old baked-hash gate — those builds never kept
+   * the plaintext — and for release builds, which have no gate.
+   */
+  inviteCode: string | null;
   /**
    * `null` when the user has the toggle off, which is a different fact from an
    * empty array (on, but nothing used today) and is stored as such.
@@ -139,31 +136,6 @@ type ParseResult =
 
 // MARK: - Validation
 
-function str(
-  body: Record<string, unknown>,
-  key: string,
-  maxLength: number,
-): string | null {
-  const value = body[key];
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed || trimmed.length > maxLength) return null;
-  return trimmed;
-}
-
-/** Unix seconds to a Date, rejecting anything outside a sane window. */
-function timestamp(value: unknown): Date | null {
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  // 2020-01-01 .. 2100-01-01. A clock this far out is a broken device, and its
-  // dates would sort ahead of every real row forever.
-  if (value < 1577836800 || value > 4102444800) return null;
-  return new Date(value * 1000);
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /**
  * Validates the wire shape.
  *
@@ -181,44 +153,20 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 export function parseHeartbeat(raw: unknown): ParseResult {
   if (!isPlainObject(raw)) return { ok: false, error: "Invalid request body" };
 
-  const installId = str(raw, "install_id", 32);
-  if (!installId || !INSTALL_ID_RE.test(installId)) {
-    return { ok: false, error: "install_id must be 32 lowercase hex characters" };
-  }
-
-  const idSource = str(raw, "id_source", 16);
-  if (!idSource || !ID_SOURCES.has(idSource)) {
-    return { ok: false, error: "id_source must be serial, uuid, or random" };
-  }
-
-  // Optional: builds before 1.15 don't send it, and a heartbeat is never
-  // refused for missing it — the licence check matters more than the label.
-  const serial = str(raw, "serial", 64);
-
-  const channel = str(raw, "channel", 16);
-  if (!channel || !CHANNELS.has(channel)) {
-    return { ok: false, error: "channel must be beta or public" };
-  }
-
-  const version = str(raw, "version", 32);
-  const build = str(raw, "build", 32);
-  const osVersion = str(raw, "os_version", 32);
-  const arch = str(raw, "arch", 16);
-  if (!version || !build || !osVersion || !arch) {
-    return { ok: false, error: "Missing version, build, os_version, or arch" };
-  }
-
-  const firstSeenAt = timestamp(raw["first_seen_at"]);
-  if (!firstSeenAt) {
-    return { ok: false, error: "first_seen_at must be a unix timestamp" };
-  }
+  const identity = parseInstallIdentity(raw);
+  if (!identity.ok) return identity;
 
   let betaExpiresAt: Date | null = null;
   let betaState: string | null = null;
+  let inviteCode: string | null = null;
   if (isPlainObject(raw["beta"])) {
     const beta = raw["beta"];
     betaExpiresAt = timestamp(beta["expires_at"]);
     betaState = typeof beta["state"] === "string" ? beta["state"].slice(0, 32) : null;
+    inviteCode =
+      typeof beta["invite_code"] === "string"
+        ? beta["invite_code"].trim().toUpperCase().slice(0, 32) || null
+        : null;
   }
 
   // Absent means the user turned command sharing off. An empty array means it
@@ -266,17 +214,10 @@ export function parseHeartbeat(raw: unknown): ParseResult {
   return {
     ok: true,
     value: {
-      installId,
-      idSource,
-      serial,
-      version,
-      build,
-      channel,
-      osVersion,
-      arch,
-      firstSeenAt,
+      ...identity.value,
       betaExpiresAt,
       betaState,
+      inviteCode,
       commands,
       dropped,
     },
@@ -307,6 +248,34 @@ function ackThrough(commands: CommandRow[]): string | null {
   if (commands.length === 0) return null;
   const days = [...new Set(commands.map((c) => c.day))].sort();
   return days.length < 2 ? null : days[days.length - 2];
+}
+
+/**
+ * The columns any request from an install refreshes, whatever brought it here.
+ *
+ * Shared with `/api/invite/redeem`, which is usually the *first* thing an
+ * install ever sends — a minute before its first heartbeat. Both write these
+ * same columns so a redemption creates a row indistinguishable from one a
+ * heartbeat would have created, and the panel shows a new tester the moment
+ * they unlock rather than a minute later.
+ *
+ * Re-encrypted on every call rather than written once: a fresh IV each time
+ * costs nothing, and it means a serial that was missing (pre-1.15 build) or
+ * stored under a rotated key repairs itself on the next request instead of
+ * needing a backfill.
+ */
+export function identityFields(identity: InstallIdentity, now: Date) {
+  const serialCipher = identity.serial ? encryptSerial(identity.serial) : null;
+  return {
+    idSource: identity.idSource,
+    lastSeenAt: now,
+    ...(serialCipher ? { serialCipher } : {}),
+    version: identity.version,
+    build: identity.build,
+    channel: identity.channel,
+    osVersion: identity.osVersion,
+    arch: identity.arch,
+  };
 }
 
 /** What the app is told, given the install's row. */
@@ -357,21 +326,8 @@ export async function recordHeartbeat(hb: Heartbeat): Promise<Verdict> {
     return { ...verdictFor(existing), ack_through: null };
   }
 
-  // Re-encrypted on every check-in rather than written once: a fresh IV each
-  // time costs nothing, and it means a serial that was missing (pre-1.15 build)
-  // or stored under a rotated key repairs itself on the next heartbeat instead
-  // of needing a backfill.
-  const serialCipher = hb.serial ? encryptSerial(hb.serial) : null;
-
   const fields = {
-    idSource: hb.idSource,
-    lastSeenAt: now,
-    ...(serialCipher ? { serialCipher } : {}),
-    version: hb.version,
-    build: hb.build,
-    channel: hb.channel,
-    osVersion: hb.osVersion,
-    arch: hb.arch,
+    ...identityFields(hb, now),
     betaExpiresAt: hb.betaExpiresAt,
     betaState: hb.betaState,
   };
@@ -391,6 +347,10 @@ export async function recordHeartbeat(hb: Heartbeat): Promise<Verdict> {
     },
   });
 
+  if (hb.inviteCode) {
+    await attachRedemptionIfMissing(hb.installId, hb.inviteCode);
+  }
+
   if (hb.commands && hb.commands.length > 0) {
     await mergeCommandCounts(hb.installId, hb.commands);
   }
@@ -399,6 +359,35 @@ export async function recordHeartbeat(hb: Heartbeat): Promise<Verdict> {
     ...verdictFor(install),
     ack_through: hb.commands ? ackThrough(hb.commands) : null,
   };
+}
+
+/**
+ * Re-attaches an install to the code it says it holds, when nothing here says
+ * otherwise.
+ *
+ * Repair only, and deliberately weak: it creates a missing row and never
+ * touches an existing one, and it does not check the cap. The seat was granted
+ * at redemption — refusing to re-record it because the code has since filled up
+ * would lose an attribution we already made, which is the opposite of the job.
+ * Moving an install between channels stays the redeem endpoint's business,
+ * where the caps and the closed check live.
+ *
+ * A code the app names but this table has never heard of is ignored. That is
+ * either a database restored from before the code was created, or a client
+ * sending something invented; neither is worth minting a code row for.
+ */
+async function attachRedemptionIfMissing(installId: string, code: string) {
+  const invite = await prisma.inviteCode.findUnique({
+    where: { code },
+    select: { id: true, trialDays: true },
+  });
+  if (!invite) return;
+
+  await prisma.inviteRedemption.upsert({
+    where: { installId },
+    create: { codeId: invite.id, installId, trialDays: invite.trialDays },
+    update: {},
+  });
 }
 
 /**

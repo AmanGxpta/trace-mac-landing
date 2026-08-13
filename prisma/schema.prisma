@@ -82,7 +82,8 @@ model Install {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  commands CommandUsageDaily[]
+  commands   CommandUsageDaily[]
+  redemption InviteRedemption?
 
   @@index([lastSeenAt])
   @@index([channel, lastSeenAt])
@@ -109,4 +110,80 @@ model CommandUsageDaily {
   @@index([day])
   @@index([verb, day])
   @@map("command_usage_daily")
+}
+
+/// One distribution channel's invite code.
+///
+/// The app used to carry a single SHA-256 of the round's code in its Info.plist
+/// and check it locally, which made a code a property of the *build*: one per
+/// round, changeable only by shipping a new DMG, and unattributable — nothing
+/// anywhere recorded which code a Mac had typed. These rows are the list
+/// instead, and `/api/invite/redeem` is the only thing that can say yes.
+///
+/// A code is never deleted, only closed (`closedAt`). Closing blocks new
+/// redemptions and leaves everyone who already unlocked exactly where they are —
+/// cutting an individual off is still a per-install disable on /admin/installs.
+/// Hard deletion would take the redemption rows with it, which is the same as
+/// deciding that a channel that ends never happened.
+model InviteCode {
+  id String @id @default(cuid())
+
+  /// Normalised uppercase, matching what the app uppercases before it asks.
+  code String @unique
+
+  /// The channel, for reading: "Prasoon", "HN launch", "early beta".
+  label String?
+
+  /// Refuse once this many installs hold it. Null is uncapped.
+  maxRedemptions Int?
+
+  /// Stop accepting after this instant. Null never lapses.
+  expiresAt DateTime?
+
+  /// Length of the window this code grants, overriding the build's own
+  /// `TraceBetaDays`. Null means "whatever the build says", and is also why the
+  /// redeem response can answer with a null `trial_days` — the server does not
+  /// know what a given build's default window is, and inventing one here would
+  /// silently reset every uncustomised channel to 30 days.
+  trialDays Int?
+
+  note String?
+
+  /// Set by "Close". Forward-only: see the model comment.
+  closedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  redemptions InviteRedemption[]
+
+  @@index([closedAt])
+  @@map("invite_codes")
+}
+
+/// Which install is on which code — the attribution the old baked-hash gate
+/// could not produce.
+///
+/// One row per install, not one per redemption event: the question this answers
+/// is "which channel is this Mac from", and an install that later types a
+/// different code has moved channel rather than belonging to both. That also
+/// makes the cap countable as rows, which is what the insert guard in
+/// `lib/invites.ts` relies on.
+model InviteRedemption {
+  id         String   @id @default(cuid())
+  codeId     String
+  installId  String   @unique
+  redeemedAt DateTime @default(now())
+
+  /// The window as granted at this moment, kept even if the code's `trialDays`
+  /// is edited afterwards — otherwise an admin editing a code would rewrite
+  /// history for everyone already on it.
+  trialDays Int?
+  expiresAt DateTime?
+
+  code    InviteCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  install Install    @relation(fields: [installId], references: [id], onDelete: Cascade)
+
+  @@index([codeId])
+  @@map("invite_redemptions")
 }

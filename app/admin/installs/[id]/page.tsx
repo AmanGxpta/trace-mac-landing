@@ -38,7 +38,12 @@ export default async function InstallDetailPage({
   }
 
   const { id } = await params;
-  const found = await prisma.install.findUnique({ where: { id } });
+  const found = await prisma.install.findUnique({
+    where: { id },
+    include: {
+      redemption: { include: { code: { select: { code: true, label: true } } } },
+    },
+  });
   if (!found) notFound();
   const install = withSerial(found);
 
@@ -80,6 +85,21 @@ export default async function InstallDetailPage({
             {install.version} · {install.build}
           </Field>
           <Field label="Channel">{install.channel}</Field>
+          <Field label="Invite">
+            {install.redemption ? (
+              <Link
+                href={`/admin/invites#${install.redemption.code.code}`}
+                className="hover:underline underline-offset-4"
+              >
+                {install.redemption.code.code}
+                {install.redemption.code.label
+                  ? ` · ${install.redemption.code.label}`
+                  : ""}
+              </Link>
+            ) : (
+              <span className="text-ink-faint">—</span>
+            )}
+          </Field>
           <Field label="System">
             macOS {install.osVersion} · {install.arch}
           </Field>

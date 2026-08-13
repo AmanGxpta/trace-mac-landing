@@ -47,15 +47,16 @@ async function guard() {
 export default async function InstallsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; code?: string }>;
 }) {
   if (!(await isAdmin())) return <SignInForm />;
 
-  const { q } = await searchParams;
+  const { q, code } = await searchParams;
   const query = q?.trim() ?? "";
+  const codeFilter = code?.trim().toUpperCase() ?? "";
 
   const [installs, summary, versions, commands] = await Promise.all([
-    query ? findInstalls(query) : listInstalls(),
+    query ? findInstalls(query) : listInstalls(codeFilter || undefined),
     fleetSummary(),
     versionSpread(),
     topCommands(),
@@ -114,9 +115,14 @@ export default async function InstallsPage({
             Installs
           </h1>
         </div>
-        <form action={logout}>
-          <button className="btn-quiet rounded-md text-[12.5px]">Sign out</button>
-        </form>
+        <div className="flex items-center gap-1">
+          <Link href="/admin/invites" className="btn-quiet rounded-md text-[12.5px]">
+            Invite codes
+          </Link>
+          <form action={logout}>
+            <button className="btn-quiet rounded-md text-[12.5px]">Sign out</button>
+          </form>
+        </div>
       </header>
 
       {/* ── The four numbers ─────────────────────────────────────── */}
@@ -158,6 +164,22 @@ export default async function InstallsPage({
             </span>
           )}
         </form>
+
+        {/* Arrived from a code on /admin/invites. Says so plainly, because a
+            filtered fleet that looks like the whole fleet is how you conclude
+            half your installs have vanished. */}
+        {codeFilter && !query && (
+          <div className="mt-3 flex items-center gap-2 text-[12.5px]">
+            <span className="pill mono">{codeFilter}</span>
+            <span className="text-ink-faint">
+              {installs.length} install{installs.length === 1 ? "" : "s"} on this
+              code
+            </span>
+            <Link href={PATH} className="btn-quiet rounded-md text-[12px]">
+              Show all
+            </Link>
+          </div>
+        )}
 
         {(!lookupReady || !serialsReady) && (
           <div className="mt-3 space-y-1">
@@ -245,10 +267,10 @@ export default async function InstallsPage({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px] border-collapse">
+            <table className="w-full min-w-[1010px] border-collapse">
               <thead>
                 <tr className="text-left">
-                  {["Machine", "Build", "Seen", "Licence", ""].map((h) => (
+                  {["Machine", "Build", "Invite", "Seen", "Licence", ""].map((h) => (
                     <th key={h} className="eyebrow pb-2.5 font-medium">
                       {h}
                     </th>
@@ -309,6 +331,31 @@ export default async function InstallsPage({
                           {install.channel} · macOS {install.osVersion} ·{" "}
                           {install.arch}
                         </div>
+                      </td>
+
+                      {/* Which channel this Mac came in through. Blank for
+                          anyone who unlocked before codes were rows — those
+                          installs never stored the code they typed, so the only
+                          honest thing to show is nothing. */}
+                      <td className="py-4 pr-5">
+                        {install.redemption ? (
+                          <>
+                            <Link
+                              href={`${PATH}?code=${install.redemption.code.code}`}
+                              className="mono text-[13px] hover:underline underline-offset-4"
+                            >
+                              {install.redemption.code.code}
+                            </Link>
+                            <div className="mt-1 text-[11.5px] text-ink-faint">
+                              {install.redemption.code.label ?? "—"}
+                            </div>
+                            <div className="mono mt-1 text-[11px] text-ink-faint">
+                              {day(install.redemption.redeemedAt)}
+                            </div>
+                          </>
+                        ) : (
+                          <span className="text-[13px] text-ink-faint">—</span>
+                        )}
                       </td>
 
                       <td className="py-4 pr-5">
