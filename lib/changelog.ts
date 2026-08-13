@@ -18,6 +18,213 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.17",
+    date: "2026-08-13",
+    title: "A second model, a second chat app, a second ticket source",
+    changes: [
+      {
+        kind: "new",
+        text: "Trace can run a local Gemma instead of Apple's on-device model. It first looks for whichever Gemma you already run — Trace Engine, Ollama or LM Studio, in that order on loopback — and talks to that copy, so the feature costs nothing if the weights are already on your disk. If you run nothing, the new Models pane in /config downloads and starts one for you: a progress bar with byte counts and an ETA, resumable and cancellable, and no terminal at any point.",
+      },
+      {
+        kind: "new",
+        text: "The Trace Engine, a vendored fork of an Apache-2.0 local runtime, streams a Gemma 4 26B-A4B off the SSD in roughly 2 GB of RAM — which is what lets a bigger-model tier exist on an 8 GB Mac at all. It runs as a child process, so a model that wedges or leaks takes down a subprocess and not the app your work lives in, and it exits with Trace rather than surviving as an ownerless 2 GB.",
+      },
+      {
+        kind: "new",
+        text: "Telegram, alongside Slack. A bot token from @BotFather and one hello to the bot — no OAuth, no app to register, no redirect. From a DM you can list tasks, add or complete one, ask what happened, or start an agent, with replies and remote-agent evidence coming back the same way.",
+      },
+      {
+        kind: "new",
+        text: "GitHub as a second ticket source. Issues assigned to you, pull requests waiting on your review, and your own open PRs mirror into a bound project as real tasks, one repository per project, with a searchable repo picker and a lock on private rows. Authorization is the device flow, so nothing has to open a loopback listener. Nothing is ever written back — GitHub's nearest equivalent to a Linear status push is closing the issue, which claims the work is finished for everyone.",
+      },
+      {
+        kind: "new",
+        text: "Which GitHub queues mirror in is a per-project switch, because which queue counts as your work differs between a repo you maintain and one you contribute to. Turning all three off pauses a repo without losing the binding, and deliberately stops reconciling too, so pausing never sweeps what is already on your board.",
+      },
+      {
+        kind: "new",
+        text: "Hindi/English code-switched speech no longer comes back as confident nonsense. Apple's on-device recognizer ships no Indic locale, so a capture that garbles now gets a second pass through Sarvam, storing both a Hinglish transcript and its English translation — with a \"Redo via Sarvam\" for the transcript that reads as fluent English and is still wrong. Clean English captures never leave the device, and the switch is off until you add a key.",
+      },
+      {
+        kind: "new",
+        text: "/config is a real resizable window with a sidebar instead of one flat column three viewport heights long. Nine named sections — General, Capture, Agents, Integrations, Usage, Claude, Commands, Data & Privacy, About — with controls grouped into cards, dependent controls simply not drawn while the thing they modify is off, and every switch's long-form reasoning behind a \"Why this exists\" disclosure rather than printed under every row. Being a window rather than a popover also means a trip to the browser to authorize Slack or Linear no longer dismisses the setup you were half-way through.",
+      },
+      {
+        kind: "new",
+        text: "A text size you can set: a slider from 80% to 160% in General, printing the resulting body point size beside the percentage. Above 100% the panel grows with the type, clamped to the screen, since bigger text in a fixed frame doesn't make the board easier to read, it just makes it hold less. macOS has no Dynamic Type for an app to follow, so this is Trace's own font layer.",
+      },
+      {
+        kind: "new",
+        text: "Trace notices when a call starts and offers to switch the capture buffer on from a notification, answered on the banner — the buffer is most valuable during a meeting and most likely to be off then too, and every second spent finding the toggle is a second that can never be captured. Detection reads CoreAudio's per-process view rather than window titles, which are redacted without Screen Recording, precisely the case this was written for.",
+      },
+      {
+        kind: "new",
+        text: "A project's Docker containers now show their published ports. One daemon holds the socket for every container on the machine, so a match against a project's working directory could only ever fail — Trace now asks the runtime instead, matching on the folder Compose recorded or the deepest bind mount. Killing such a port stops that container by name rather than signalling the daemon and taking down every container you have running.",
+      },
+      {
+        kind: "new",
+        text: "Search inside the Journal. /recall is answered in the journal itself instead of sending you elsewhere, and there's a filter field under the header where every word typed has to appear somewhere on the row — text, a capture's title, overview, points or transcript, or the date in any of several written forms, so \"aug postgres\" narrows to the August capture that mentioned Postgres. A bare \"yesterday\" or \"last week\" is read as a date window rather than as words.",
+      },
+      {
+        kind: "new",
+        text: "Captures can be retitled from their right-click menu. A capture's title is whatever the model made of the transcript, and when it read wrong there was no fix — the generic Edit item expired after 24 hours and the title was then permanent. Renaming also stops a later insights pass from taking the title back.",
+      },
+      {
+        kind: "new",
+        text: "A remote agent session can be launched from the middle of a session you're already in, and its link sent to whichever DM app you choose.",
+      },
+      {
+        kind: "new",
+        text: "An agent question that asked to be seen and is still unanswered 25 seconds later sends a time-sensitive notification, which crosses Spaces the way a menu-bar popover cannot. The trigger is the end state, not the event — at the keyboard you settle the question inside the grace period and no banner is ever posted.",
+      },
+      {
+        kind: "new",
+        text: "The quieter agent failure is now caught too: an agent that asks nothing and simply stops, mid-prompt or between two tasks of a batch, while the board goes on showing the work in progress with its timer running.",
+      },
+      {
+        kind: "new",
+        text: "A finished task now records what was actually built, not just what was asked for. The \"here's what exists and here's the one thing worth knowing\" an agent writes at the end used to go to terminal scrollback and nowhere else; it's now kept on the card as a folded footnote, editable in the confirmation, and ranked as its own facet by /recall. Completions also carry an identity, so an agent calling again corrects the pending confirmation instead of putting a second one beside it.",
+      },
+      {
+        kind: "new",
+        text: "Agents can read that history back. The new trace_recall tool ranks a project's completion accounts, logs and decisions against a question asked in a sentence and returns what was written at the time — so a fresh session can find out how something was built, not just what is open. It returns the raw records rather than a summary, since the consumer is itself a language model and the file names and exact rejection reasons are the reason it asked.",
+      },
+      {
+        kind: "new",
+        text: "\"Start work on the login redesign in Trace\" now launches a remote session on that project directly. Previously the only way in was to list a project's tasks, read an id off the board and say \"start work on 2321\" — the task existed only to be the thing a DM could point at. Where nothing on the board matches, the message itself is the brief; if it named no project, Trace asks which.",
+      },
+      {
+        kind: "new",
+        text: "A hammer reaction in Slack files the message straight onto the board as a pending task, skipping triage — a pin says \"this matters, I'll sort it later\", but a hammer has already decided. The permalink, channel tag and who-and-when line come with it.",
+      },
+      {
+        kind: "new",
+        text: "The Slack channel a proposal came from is now its own column on proposals, tasks and journal entries, drawn as a tag everywhere the record shows up. It used to be a phrase in the middle of an attribution sentence that died with the strip — accept a Slack message as a log and the channel was gone outright.",
+      },
+      {
+        kind: "new",
+        text: "Instant Replay retention goes up to 3 hours, from 30 minutes, and the /config slider now estimates disk use so a large retention-and-quality combination is flagged before you set it rather than when the writer runs out of room.",
+      },
+      {
+        kind: "new",
+        text: "Clicking an attached image under the input bar opens the full-size preview — the same zoomable sheet the journal uses — so an attachment looks the same before you send it as after. At 28pt you cannot tell one screenshot from another, and the only way to check used to be sending it.",
+      },
+      {
+        kind: "new",
+        text: "The weekly report is sent as a PDF rather than as its markdown source, paginated with real link annotations on commitment URLs, Letter or A4 by region, and drawn in fixed colours so a report generated in dark mode isn't printed dark. The markdown is still what goes on the clipboard.",
+      },
+      {
+        kind: "new",
+        text: "Hold the space bar in any input bar to dictate. A tap is still a space; a press past 400ms starts listening, and the words land in the bar as editable text with the caret in them — so every command, picker and completion works on spoken input, and nothing commits until Return. It reads through Apple's on-device engine, so there is no key to supply and nothing leaves the Mac. This replaces ⌃D, which uploaded to Whisper and ran whatever came back as a command, where one mis-hearing filed a task. Needs macOS 26.",
+      },
+      {
+        kind: "new",
+        text: "A voice note sent to Trace in Slack or Telegram is transcribed and acted on like a typed message. Trace echoes what it heard before doing anything, so a mis-hearing is visible while the reply is still arriving rather than after a task with the wrong title is on the board.",
+      },
+      {
+        kind: "new",
+        text: "Ask about the projects themselves over DM, not just the work inside them. \"List my active projects\" answers with each one's open count, \"what's archived\" answers without, and \"archive Rockstar LMS\" or \"turn Aurora active\" moves one across that line.",
+      },
+      {
+        kind: "new",
+        text: "Right-click a done card and \"Show details\" opens the record behind it — what was built, where it came from, when it closed — led by two to four glanceable points, since the honest account is routinely four paragraphs and the original stays one click away.",
+      },
+      {
+        kind: "new",
+        text: "Right-click an in-progress task to jump to the terminal pane the agent is working in. Trace links the two three ways — the connection a tool call arrived on, the task ids it wrote into the brief, or the tty — and the menu item appears only once that pane is confirmed still open.",
+      },
+      {
+        kind: "new",
+        text: "/show-all now raises an All/Active/Archived filter above the project list, with a count on each segment and a Clear that closes the archive again, instead of mixing archived rows in with no way out but retyping /show-active.",
+      },
+      {
+        kind: "new",
+        text: "Your data can leave the Mac that wrote it. Export an archive you can carry, keep a dated backup in iCloud Drive, and restore either one — a restore asks where each project lives on this machine, since the stored paths are absolute, and merges loose files rather than replacing them so it never deletes captures the incoming database doesn't reference. The store now carries a version number and refuses to open one written by a newer build.",
+      },
+      {
+        kind: "new",
+        text: "A per-project switch for whether agents are told to consult the record before reading the code. On by default, and per project because the record is: a young project with three completions has nothing worth the call.",
+      },
+      {
+        kind: "improved",
+        text: "/find is now /recall — it asks your record a question and writes a grounded answer, where \"find\" promised the filter the journal's own field already does. /find keeps working as a hidden alias.",
+      },
+      {
+        kind: "improved",
+        text: "Today's activity and the temporary-priorities list are now /today and /priorities rather than two glyphs to recognise in the project list header. A gear takes their place, opening the same window /config does.",
+      },
+      {
+        kind: "improved",
+        text: "Work that reaches Done without the agent filing an account — everything completed from Slack, and every commit that was never a task — now recovers what the agent actually wrote from its session, so /recall can answer \"how was this built?\" about it. Nothing is generated: where no account was written, none is stored, and the record names which of the three writers produced it.",
+      },
+      {
+        kind: "improved",
+        text: "The switch that decides whether a commit can confirm a completion now has a row in /config → Agents. It shipped on by default with no way to turn it off.",
+      },
+      {
+        kind: "improved",
+        text: "The onboarding tour no longer drops a dimmed backdrop over the \"How urgent?\" picker it never mentioned, and it now follows your first /log into the journal instead of ending on the one question it left unanswered.",
+      },
+      {
+        kind: "improved",
+        text: "The DM classifiers now run on Gemma, with Apple's model kept as the net. Measured on twelve real Slack and Telegram messages, Apple got 8 of 12 and Gemma 11 — and the misses were not cosmetic: \"the cursor bug is fixed\" and \"scrap the font-size task\" both came back as requests to create a task, and \"what happened in the last capture?\" came back as a request to send a video.",
+      },
+      {
+        kind: "improved",
+        text: "The capture transcript and insights sheet has two tabs instead of one long scroll. On a capture whose summarization failed there was nothing to stack above the transcript, so the panel opened straight onto transcript text and the insights half was not on screen at all. The empty state now says which of three things happened and offers a Generate insights button.",
+      },
+      {
+        kind: "improved",
+        text: "The config window uses the system's own Liquid Glass, the same material as the menu-bar popover, running the full width as one continuous sheet — so it refracts what's behind it and follows the appearance you picked, instead of approximating glass with a translucent fill that looks similar in a screenshot and then never changes.",
+      },
+      {
+        kind: "improved",
+        text: "Provider logos in the usage and config panels are now the official marks.",
+      },
+      {
+        kind: "fixed",
+        text: "The catch-up banner no longer claims you've been away for days over a project that's been busy. It read the stamp that only your own logs and completions move — deliberately, so the heatmap stays a record of your judgment and not your agent's throughput — so it sat directly above \"11 proposed, nothing written yet\" and said eleven days. Staleness now counts from the newest of anything that happened there, including your commits in a linked repo.",
+      },
+      {
+        kind: "fixed",
+        text: "/new with a name you already have said \"The operation couldn't be completed. (Trace.DBError error 4.)\". It now names the project holding it, and points at /show-all when the name is held by an archived one. \"trace\" beside \"Trace\" also stopped being two rows nothing downstream could tell apart.",
+      },
+      {
+        kind: "fixed",
+        text: "Long or Hinglish captures produced no insights and said nothing about it. Every prompt embedded the whole transcript against a 4,096-token window, and each failure was swallowed by a guard that read as \"no\" — so a gate that threw was indistinguishable from a gate that declined, and the capture was stamped as mined and never revisited. Transcripts are now budgeted in tokens counted by script rather than in characters, and the checks read Sarvam's English rendering.",
+      },
+      {
+        kind: "fixed",
+        text: "Trace no longer stops answering DMs while you're away. Reading Claude Code's OAuth token meant reading another app's keychain item, which macOS answers with a modal that blocks the calling thread until someone dismisses it — and \"Always Allow\" doesn't hold, because the grant lives in an ACL that gets rewritten on every token refresh. One dialog on an unattended Mac took down both Slack poll loops and outbound DMs with them.",
+      },
+      {
+        kind: "fixed",
+        text: "The \"Context or constraints\" box in the agent confirm panel threw the caret to the end after every character typed anywhere but the end — put the cursor three lines up, type one letter, and the next landed at the bottom.",
+      },
+      {
+        kind: "fixed",
+        text: "Reveal in Finder and Copy File in the weekly report's share menu did nothing at all, silently: AppKit tells the delegate a service was chosen before running its handler, and by then the presenter the handler depended on was already gone.",
+      },
+      {
+        kind: "fixed",
+        text: "The text-size slider no longer rebuilds itself while you're dragging it.",
+      },
+      {
+        kind: "fixed",
+        text: "The config window and the menu-bar popover stop fighting over the foreground, and the empty band above every pane title is closed.",
+      },
+      {
+        kind: "fixed",
+        text: "A capture's right-click menu says \"Edit Title…\" rather than \"Rename…\", matching what the pencil on the row does.",
+      },
+      {
+        kind: "fixed",
+        text: "A remote agent's evidence goes only to the DM app that asked for the work, instead of being broadcast to every configured one.",
+      },
+    ],
+  },
+  {
     version: "1.16",
     date: "2026-08-07",
     title: "Re-testing Telemetry",
