@@ -15,7 +15,16 @@ import {
   signOut,
   topCommands,
   versionSpread,
+  withSerial,
 } from "@/lib/admin";
+import {
+  feedbackCountsByInstall,
+  feedbackSourceSplit,
+  recentFeedback,
+  setFeedbackResolved,
+  unresolvedFeedbackCount,
+} from "@/lib/feedback";
+import { KIND_LABELS, when } from "@/app/admin/feedback-format";
 import { serialKeyConfigured } from "@/lib/serial";
 
 export const metadata: Metadata = {
@@ -55,12 +64,24 @@ export default async function InstallsPage({
   const query = q?.trim() ?? "";
   const codeFilter = code?.trim().toUpperCase() ?? "";
 
-  const [installs, summary, versions, commands] = await Promise.all([
-    query ? findInstalls(query) : listInstalls(codeFilter || undefined),
-    fleetSummary(),
-    versionSpread(),
-    topCommands(),
-  ]);
+  const [installs, summary, versions, commands, notes, openNotes] =
+    await Promise.all([
+      query ? findInstalls(query) : listInstalls(codeFilter || undefined),
+      fleetSummary(),
+      versionSpread(),
+      topCommands(),
+      recentFeedback(),
+      unresolvedFeedbackCount(),
+    ]);
+
+  // Whether asking is earning its keep. The prompt costs an interruption on the
+  // same surface as the confirm that guards every write, so this is the number
+  // that decides whether it stays — read, not argued.
+  const sourceSplit = await feedbackSourceSplit();
+
+  // After the fetch above, because it is keyed by the ids that came back —
+  // batched rather than counted per row, which would be one query per machine.
+  const noteCounts = await feedbackCountsByInstall(installs.map((i) => i.id));
 
   const lookupReady = serialLookupConfigured();
   const serialsReady = serialKeyConfigured();
@@ -99,6 +120,16 @@ export default async function InstallsPage({
     revalidatePath(PATH);
   }
 
+  async function resolveNote(formData: FormData) {
+    "use server";
+    await guard();
+    await setFeedbackResolved(
+      String(formData.get("feedbackId")),
+      formData.get("resolved") === "1",
+    );
+    revalidatePath(PATH);
+  }
+
   async function logout() {
     "use server";
     await signOut();
@@ -127,7 +158,7 @@ export default async function InstallsPage({
 
       {/* ── The four numbers ─────────────────────────────────────── */}
       <section
-        className="rise mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        className="rise mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
         style={{ animationDelay: "40ms" }}
       >
         <Stat label="Installs" value={summary.total} />
@@ -138,6 +169,14 @@ export default async function InstallsPage({
         />
         <Stat label="Switched off" value={disabled} tone={disabled ? "off" : undefined} />
         <Stat label="Commands tracked" value={commands.length} />
+        {/* Open, not total. A running total of everything ever said is a number
+            that only goes up and asks nothing of anyone; what is still owed a
+            reply is a number you can drive to zero. */}
+        <Stat
+          label="Feedback open"
+          value={openNotes}
+          tone={openNotes > 0 ? "quiet" : undefined}
+        />
       </section>
 
       {/* ── Lookup ───────────────────────────────────────────────── */}
@@ -196,6 +235,102 @@ export default async function InstallsPage({
               </p>
             )}
           </div>
+        )}
+      </section>
+
+      {/* ── What people actually say ─────────────────────────────── */}
+      {/* Above the usage bars deliberately. The bars say what got clicked,
+          which is behaviour you can only interpret; this is the only place in
+          the console where a person says what they meant. */}
+      <section className="rise mb-8" style={{ animationDelay: "100ms" }}>
+        <div className="eyebrow mb-3 flex items-center gap-2">
+          <span>
+            Feedback · open first
+            {sourceSplit.total > 0
+              ? ` · ${sourceSplit.prompt} of ${sourceSplit.total} from the prompt`
+              : ""}
+          </span>
+          <span className="rule flex-1" />
+        </div>
+
+        {notes.length === 0 ? (
+          <p className="text-[13px] text-ink-faint">
+            Nothing yet. It arrives from <span className="mono">/feedback</span>{" "}
+            in the app, and lands on the machine that sent it.
+          </p>
+        ) : (
+          <ul className="space-y-2.5">
+            {notes.map((note) => {
+              const open = note.resolvedAt === null;
+              const machine = withSerial(note.install);
+              return (
+                <li
+                  key={note.id}
+                  className="rounded-md border p-3.5"
+                  style={{
+                    borderColor: "var(--rule)",
+                    background: open ? "rgba(255,255,255,.028)" : "transparent",
+                    opacity: open ? 1 : 0.62,
+                  }}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="pill mono">
+                      {KIND_LABELS[note.kind] ?? note.kind}
+                    </span>
+                    {note.area && (
+                      <span className="text-[12px] text-ink-dim">{note.area}</span>
+                    )}
+                    {/* Only the prompted ones are marked. Labelling both would
+                        put a word on every row to distinguish the minority. */}
+                    {note.source === "prompt" && (
+                      <span className="mono text-[11px] text-ink-faint">
+                        prompted
+                      </span>
+                    )}
+                    <Link
+                      href={`${PATH}/${note.installId}`}
+                      className="mono text-[12.5px] hover:underline underline-offset-4"
+                    >
+                      {machine.serial ??
+                        machine.note ??
+                        note.installId.slice(0, 8)}
+                    </Link>
+                    <span className="mono text-[11.5px] text-ink-faint">
+                      {note.version} · {note.channel}
+                    </span>
+                    <span className="flex-1" />
+                    <span className="mono text-[11.5px] text-ink-faint">
+                      {when(note.writtenAt, note.createdAt)}
+                    </span>
+                    <form action={resolveNote}>
+                      <input type="hidden" name="feedbackId" value={note.id} />
+                      <input
+                        type="hidden"
+                        name="resolved"
+                        value={open ? "1" : "0"}
+                      />
+                      <button className="btn-quiet rounded-md !text-[11.5px]">
+                        {open ? "Mark handled" : "Reopen"}
+                      </button>
+                    </form>
+                  </div>
+
+                  <p className="mt-2.5 max-w-[80ch] text-[13.5px] leading-relaxed whitespace-pre-wrap">
+                    {note.message}
+                  </p>
+
+                  {note.contact && (
+                    <a
+                      href={`mailto:${note.contact}`}
+                      className="mono mt-2 inline-block text-[12px] hover:underline underline-offset-4"
+                    >
+                      {note.contact}
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
 
@@ -303,6 +438,29 @@ export default async function InstallsPage({
                           {install.idSource !== "serial" && ` · via ${install.idSource}`}
                           {install.supersededById && " · superseded"}
                         </div>
+
+                        {/* Only when they have said something. A "0 messages"
+                            on every row would be noise on the machines that
+                            have nothing to read. */}
+                        {(noteCounts.get(install.id)?.total ?? 0) > 0 && (
+                          <div className="mono mt-1 pl-4 text-[11px]">
+                            <Link
+                              href={`${PATH}/${install.id}`}
+                              className="hover:underline underline-offset-4"
+                              style={
+                                (noteCounts.get(install.id)?.open ?? 0) > 0
+                                  ? { color: "var(--sig-quiet)" }
+                                  : undefined
+                              }
+                            >
+                              {noteCounts.get(install.id)!.total} message
+                              {noteCounts.get(install.id)!.total === 1 ? "" : "s"}
+                              {(noteCounts.get(install.id)?.open ?? 0) > 0
+                                ? ` · ${noteCounts.get(install.id)!.open} open`
+                                : ""}
+                            </Link>
+                          </div>
+                        )}
 
                         {/* A real input group. The previous version was a bare
                             text link jammed against the field with no padding,
@@ -453,7 +611,7 @@ function Stat({
 }: {
   label: string;
   value: number;
-  tone?: "live" | "off";
+  tone?: "live" | "quiet" | "off";
 }) {
   return (
     <div className="tile">

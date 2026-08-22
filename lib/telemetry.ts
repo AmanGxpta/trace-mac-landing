@@ -33,6 +33,15 @@ import {
  * `__unknown` is what an unparseable verb is counted as. The count is useful
  * (people are reaching for verbs that don't exist); the text they typed is not
  * collected.
+ *
+ * **Anything missing here is silently discarded**, not stored under another
+ * name — `parseHeartbeat` drops unrecognised rows so a new command can ship
+ * before this deploy knows about it. That is the right trade for a week of
+ * skew and the wrong one for a year: `/recall`, `/graph`, `/today`,
+ * `/priorities` and the three `github-*` verbs had all shipped in the app and
+ * were absent from this set, so every count for them was thrown away on
+ * arrival and no amount of later editing brings those days back. Adding a verb
+ * to `SlashCommandCatalog` means adding it here in the same change.
  */
 export const CANONICAL_VERBS = new Set([
   "add-tag",
@@ -47,8 +56,15 @@ export const CANONICAL_VERBS = new Set([
   "create-section",
   "delete-project",
   "done",
+  "feedback",
   "filter",
+  // What `/recall` shipped as. Kept because installs on older builds still
+  // count under it, and dropping the spelling would delete their history.
   "find",
+  "github-connect",
+  "github-disconnect",
+  "github-sync",
+  "graph",
   "help",
   "hide-tags",
   "inbox",
@@ -57,6 +73,8 @@ export const CANONICAL_VERBS = new Set([
   "linear-sync",
   "log",
   "new",
+  "priorities",
+  "recall",
   "recap",
   "remove-section",
   "remove-tag",
@@ -69,6 +87,7 @@ export const CANONICAL_VERBS = new Set([
   "slack-sync",
   "task",
   "temp-logs",
+  "today",
   "trust",
   "usage",
   "weekly",

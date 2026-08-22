@@ -84,6 +84,7 @@ model Install {
 
   commands   CommandUsageDaily[]
   redemption InviteRedemption?
+  feedback   Feedback[]
 
   @@index([lastSeenAt])
   @@index([channel, lastSeenAt])
@@ -186,4 +187,81 @@ model InviteRedemption {
 
   @@index([codeId])
   @@map("invite_redemptions")
+}
+
+/// Something a person wrote in Trace's `/feedback` pane.
+///
+/// The one table here that deliberately holds typed prose. `CommandUsageDaily`
+/// above is shaped so nothing anyone typed can land in it even by mistake, and
+/// this is its opposite: a message composed on purpose to be sent, with an
+/// optional address to reply to. Keeping them as separate tables is what stops
+/// the two claims — "we count verbs, never arguments" and "we store what you
+/// wrote us" — from ever being made about the same rows.
+///
+/// Attached to an install rather than free-floating, because the whole point is
+/// that a message arrives with the machine it came from: the version it was
+/// written on, the channel, how long they have had Trace, and what they use.
+/// A complaint about a feature from someone who has never opened it is a
+/// different conversation from the same complaint by its heaviest user, and
+/// only the join can tell them apart.
+model Feedback {
+  id String @id @default(cuid())
+
+  /// Minted on the device. Unique, and that is what makes the app's retry
+  /// safe: a message sent successfully whose response never arrived is resent,
+  /// and settles as the same row instead of a second copy.
+  clientId String @unique
+
+  installId String
+
+  /// broken | missing | friction | praise — see `FeedbackKind` in the Trace
+  /// repo. Not an enum here on purpose: a new kind shipped in an app update
+  /// would otherwise be rejected by a server that hadn't been deployed yet,
+  /// which inverts the release order. Unrecognised values are kept as a
+  /// constrained slug (see `lib/feedback.ts`) rather than refused.
+  kind String
+
+  /// Which part of the app, or null — the picker is optional, and a required
+  /// one is a quiz that costs you the angriest and most useful messages.
+  area String?
+
+  message String
+
+  /// Their email, only if they offered one. Null is the normal case.
+  contact String?
+
+  /// `command` when they typed /feedback, `prompt` when they took up an offer
+  /// Trace made after a recap or a weekly artifact.
+  ///
+  /// This column is the whole justification for the prompt existing. An offer
+  /// spends from a finite interruption budget on a surface shared with the
+  /// confirm that guards every write, so "is it worth it" has to be a number
+  /// someone can read rather than an argument someone can win. If the prompt
+  /// share is a rounding error, delete the prompt.
+  source String @default("command")
+
+  /// The build that was running **when it was written**, which is not always
+  /// the one running when it arrived: a message queued offline can outlive an
+  /// update, and then this pair is the true one while the install row has
+  /// moved on.
+  version String
+  build   String
+  channel String
+
+  /// As the app reckons it — a queued message keeps the moment it was typed.
+  writtenAt DateTime
+  /// When it reached us. Differs from `writtenAt` by however long the Mac was
+  /// offline, and the gap is worth seeing.
+  createdAt DateTime @default(now())
+
+  /// Set when it has been dealt with. Forward-only in the UI, but reversible,
+  /// because "handled" is a judgement and judgements get revisited.
+  resolvedAt DateTime?
+
+  install Install @relation(fields: [installId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([installId, createdAt])
+  @@index([resolvedAt])
+  @@map("feedback")
 }

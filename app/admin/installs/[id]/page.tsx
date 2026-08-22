@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import {
@@ -8,6 +9,8 @@ import {
   isAdmin,
   withSerial,
 } from "@/lib/admin";
+import { feedbackForInstall, setFeedbackResolved } from "@/lib/feedback";
+import { KIND_LABELS, when } from "@/app/admin/feedback-format";
 
 export const metadata: Metadata = {
   title: "Install",
@@ -47,10 +50,24 @@ export default async function InstallDetailPage({
   if (!found) notFound();
   const install = withSerial(found);
 
-  const [usage, days] = await Promise.all([
+  const [usage, days, feedback] = await Promise.all([
     commandUsageForInstall(id),
     activeDaysForInstall(id),
+    feedbackForInstall(id),
   ]);
+
+  async function resolve(formData: FormData) {
+    "use server";
+    if (!(await isAdmin())) throw new Error("Unauthorized");
+    await setFeedbackResolved(
+      String(formData.get("feedbackId")),
+      formData.get("resolved") === "1",
+    );
+    revalidatePath(`/admin/installs/${id}`);
+    // The fleet page carries the open count above its table, so a message
+    // settled here has to stop being counted there in the same gesture.
+    revalidatePath("/admin/installs");
+  }
 
   const totalCommands = usage.reduce((sum, row) => sum + row.total, 0);
   const typedTotal = usage.reduce((sum, row) => sum + row.ui, 0);
@@ -114,6 +131,92 @@ export default async function InstallDetailPage({
           <Field label="Install id">{install.id}</Field>
         </dl>
       </header>
+
+      {/* What they said comes before what they clicked. A machine's command
+          counts describe behaviour; this is the only part of the panel where
+          the person speaks for themselves. */}
+      <section className="rise mb-10" style={{ animationDelay: "60ms" }}>
+        <div className="eyebrow mb-4 flex items-center gap-2">
+          <span>
+            Feedback
+            {feedback.length > 0 ? ` · ${feedback.length}` : ""}
+          </span>
+          <span className="rule flex-1" />
+        </div>
+
+        {feedback.length === 0 ? (
+          <p className="text-[13px] text-ink-faint">
+            Nothing sent from this Mac. They reach it with{" "}
+            <span className="mono">/feedback</span> in the app.
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {feedback.map((note) => {
+              const open = note.resolvedAt === null;
+              return (
+                <li
+                  key={note.id}
+                  className="rounded-md border p-3.5"
+                  style={{
+                    borderColor: "var(--rule)",
+                    background: open
+                      ? "rgba(255,255,255,.028)"
+                      : "transparent",
+                    opacity: open ? 1 : 0.62,
+                  }}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="pill mono">
+                      {KIND_LABELS[note.kind] ?? note.kind}
+                    </span>
+                    {note.area && (
+                      <span className="text-[12px] text-ink-dim">
+                        {note.area}
+                      </span>
+                    )}
+                    {note.source === "prompt" && (
+                      <span className="mono text-[11px] text-ink-faint">
+                        prompted
+                      </span>
+                    )}
+                    <span className="mono text-[11.5px] text-ink-faint">
+                      {note.version} · {note.channel}
+                    </span>
+                    <span className="flex-1" />
+                    <span className="mono text-[11.5px] text-ink-faint">
+                      {when(note.writtenAt, note.createdAt)}
+                    </span>
+                    <form action={resolve}>
+                      <input type="hidden" name="feedbackId" value={note.id} />
+                      <input
+                        type="hidden"
+                        name="resolved"
+                        value={open ? "1" : "0"}
+                      />
+                      <button className="btn-quiet rounded-md !text-[11.5px]">
+                        {open ? "Mark handled" : "Reopen"}
+                      </button>
+                    </form>
+                  </div>
+
+                  <p className="mt-2.5 max-w-[70ch] text-[13.5px] leading-relaxed whitespace-pre-wrap">
+                    {note.message}
+                  </p>
+
+                  {note.contact && (
+                    <a
+                      href={`mailto:${note.contact}`}
+                      className="mono mt-2 inline-block text-[12px] hover:underline underline-offset-4"
+                    >
+                      {note.contact}
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       <section className="rise mb-10" style={{ animationDelay: "80ms" }}>
         <div className="eyebrow mb-4 flex items-center gap-2">

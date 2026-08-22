@@ -17,6 +17,10 @@ export async function GET() {
       headers: {
         "Content-Type": "application/x-apple-diskimage",
         "Content-Disposition": `attachment; filename="${BETA_DMG_FILENAME}"`,
+        // Without this the response goes out chunked and the browser downloads
+        // 17 MB against an unknown total: no percentage, no time remaining, and
+        // no way to resume a drop halfway through.
+        "Content-Length": String(file.byteLength),
         "Cache-Control": "private, no-cache",
       },
     });
