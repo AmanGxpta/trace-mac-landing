@@ -8,13 +8,13 @@
     <description>Updates for Trace beta builds.</description>
     <language>en</language>
     <item>
-      <title>Version 1.19</title>
-      <pubDate>Sat, 22 Aug 2026 06:31:32 +0000</pubDate>
-      <sparkle:version>202608220625</sparkle:version>
-      <sparkle:shortVersionString>1.19</sparkle:shortVersionString>
+      <title>Version 1.20</title>
+      <pubDate>Fri, 18 Sep 2026 19:38:32 +0000</pubDate>
+      <sparkle:version>202609181906</sparkle:version>
+      <sparkle:shortVersionString>1.20</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://justrytrace.app/release-notes/1.19</sparkle:releaseNotesLink>
-      <enclosure url="https://justrytrace.app/downloads/Trace-Beta-1.19-202608220625.zip" type="application/octet-stream" sparkle:edSignature="PbQhnEfyPWtjyD4lXQYI9R4Cf4DKcW/0Q5Wuy8tb2bjvYZhFgB4je+3X4EnaK3cHJKVdP3Xr7a4Uvs9XOdihCg==" length="18515336" />
+      <sparkle:releaseNotesLink>https://justrytrace.app/release-notes/1.20</sparkle:releaseNotesLink>
+      <enclosure url="https://justrytrace.app/downloads/Trace-Beta-1.20-202609181906.zip" type="application/octet-stream" sparkle:edSignature="Lm8nCtUg+r4VIYmJgBOtC28hIZb3BZIK9qwS9b7YFeThyqqqlNaBS13o25GguoEk6fE8apUhzdi+bVg4RkoHAg==" length="21191463" />
     </item>
   </channel>
 </rss>
