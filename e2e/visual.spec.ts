@@ -92,3 +92,21 @@ test('page below the fold has not shifted', async ({ page }) => {
     mask: volatileRegions(page),
   });
 });
+
+test('the onboarding hand-off page renders as designed', async ({ page }) => {
+  // Reduced motion, deliberately. Every block on this page is wrapped in
+  // `Reveal`, which starts at opacity 0 and only fades in once the client
+  // component has hydrated and its IntersectionObserver fires — and against a
+  // dev server that hydration is not reliably done by the time the shot is
+  // taken, which bakes a *blank* page into the baseline and then passes
+  // against it forever. `globals.css` already treats reduced motion as "show
+  // it, don't animate it", so this pins the same end state without waiting on
+  // a race. The pixels are identical either way.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/welcome');
+  await settle(page);
+
+  // Full page rather than a crop: this one is short enough to fit in a legible
+  // diff, and it has no nav of its own — the whole thing is the design.
+  await expect(page).toHaveScreenshot('welcome.png', { fullPage: true });
+});

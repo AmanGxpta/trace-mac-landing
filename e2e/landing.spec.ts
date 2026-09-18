@@ -66,3 +66,42 @@ test('changelog is reachable from the nav and renders entries', async ({ page })
   await expect(page.getByRole('heading').first()).toBeVisible();
   await expect(page.locator('body')).toContainText(/v?\d+\.\d+/);
 });
+
+/**
+ * The route the Mac app's onboarding tour sends people to.
+ *
+ * Asserted by the *exact* path rather than "a welcome page exists", because
+ * the URL is baked into a link Trace files into the user's library during the
+ * tour — renaming this route breaks a link already sitting in installs that
+ * have shipped, and nothing on this side would otherwise notice.
+ */
+test('the onboarding hand-off page welcomes a finished tour', async ({ page }) => {
+  const response = await page.goto('/welcome');
+  expect(response?.status()).toBe(200);
+
+  // Apostrophes on this site are typographic (&rsquo;), so the patterns here
+  // deliberately avoid them rather than matching a character that is one copy
+  // edit away from being a straight quote again.
+  await expect(
+    page.getByRole('heading', { level: 1, name: /the whole loop/i })
+  ).toBeVisible();
+
+  // The four things the tour actually walks you through. If the tour's steps
+  // and this page's recap drift apart, someone arrives having done four things
+  // and is told they did different ones.
+  const main = page.getByRole('main');
+  for (const step of ['/task', '/log']) {
+    await expect(main.getByText(step, { exact: true })).toBeVisible();
+  }
+
+  // The library is the surface the last coach mark teaches, and this page is
+  // opened *from* it — so it is the one card that has to be here.
+  await expect(
+    page.getByRole('heading', { name: /the library you just opened/i })
+  ).toBeVisible();
+
+  // A hand-off page that dead-ends wastes the one moment someone's attention
+  // is on us right after they got it.
+  await expect(main.getByRole('link', { name: /new$/i })).toBeVisible();
+  await expect(main.getByRole('link', { name: /something not behaving/i })).toBeVisible();
+});
