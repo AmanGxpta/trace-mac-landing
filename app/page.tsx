@@ -868,9 +868,12 @@ export default function Home() {
               >
                 Changelog
               </a>
+              {/* Not a `download` link any more: this href is the thank-you
+                  page, which starts the file itself. */}
               <DownloadLink
                 href={BETA_DOWNLOAD_ROUTE}
                 location="footer"
+                download={false}
                 className="whitespace-nowrap hover:text-ink transition-colors"
               >
                 Download .dmg

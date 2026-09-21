@@ -110,3 +110,20 @@ test('the onboarding hand-off page renders as designed', async ({ page }) => {
   // diff, and it has no nav of its own — the whole thing is the design.
   await expect(page).toHaveScreenshot('welcome.png', { fullPage: true });
 });
+
+test('the beta download page renders as designed', async ({ page }) => {
+  // Same reduced-motion pin as the hand-off page above, and for the same
+  // reason: every block here is wrapped in `Reveal`.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/download-beta-access');
+  await settle(page);
+
+  await expect(page).toHaveScreenshot('download-beta-access.png', {
+    fullPage: true,
+    // The installer's size is read off disk at request time, so it moves with
+    // every build that lands in `public/downloads` and has nothing to do with
+    // the layout being checked. Masked on its own — the requirements beside it
+    // are fixed copy and worth checking.
+    mask: [page.getByText(/^\d+(\.\d+)? [MG]B$/)],
+  });
+});

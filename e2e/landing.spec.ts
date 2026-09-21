@@ -105,3 +105,38 @@ test('the onboarding hand-off page welcomes a finished tour', async ({ page }) =
   await expect(main.getByRole('link', { name: /new$/i })).toBeVisible();
   await expect(main.getByRole('link', { name: /something not behaving/i })).toBeVisible();
 });
+
+test('the beta download page thanks you and starts the file itself', async ({ page }) => {
+  // The download begins on its own, so the listener has to be armed before the
+  // navigation — by the time `goto` resolves the iframe may already have it.
+  const started = page.waitForEvent('download');
+
+  const response = await page.goto('/download-beta-access');
+  // The whole point of the change: this path answers with a page now, not with
+  // 20 MB of disk image.
+  expect(response?.status()).toBe(200);
+  expect(response?.headers()['content-type']).toContain('text/html');
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: /thank you/i })
+  ).toBeVisible();
+  await expect(page.getByText(/your download will begin in a moment/i)).toBeVisible();
+
+  // And the file still arrives, which is the half a thank-you page is most
+  // likely to quietly break.
+  const download = await started;
+  expect(download.suggestedFilename()).toBe('Trace-Beta-Installer.dmg');
+  // Cancelled rather than saved: the assertion is that it started, and the
+  // installer is 20 MB that nothing here reads.
+  await download.cancel();
+
+  // The way back for anyone the automatic start didn't work for. Always
+  // present, never behind a timeout — a blocked download is silent, so the
+  // button that answers it can't be.
+  await expect(
+    page.getByRole('button', { name: /start the download again/i })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /get in touch/i })
+  ).toBeVisible();
+});

@@ -1,14 +1,21 @@
 import { BETA_DMG_FILENAME, BETA_DMG_PATH } from "@/lib/site";
+import { installerFilePath } from "@/lib/installer";
 import { readFile } from "fs/promises";
-import path from "path";
 import { NextResponse } from "next/server";
 
+/**
+ * The bytes behind `/download-beta-access`.
+ *
+ * This used to *be* `/download-beta-access`. It moved down a level when that
+ * path became the thank-you page, because the page has to start the download
+ * without navigating away from itself — which needs a URL of its own that
+ * answers with `Content-Disposition: attachment`. The dynamic handler was kept
+ * rather than pointing people at the static `/downloads/*.dmg` file, the same
+ * call made when the DMG was signed: one route is where anything about handing
+ * out a build gets to live.
+ */
 export async function GET() {
-  const filePath = path.join(
-    process.cwd(),
-    "public",
-    BETA_DMG_PATH.replace(/^\//, ""),
-  );
+  const filePath = installerFilePath(BETA_DMG_PATH);
 
   try {
     const file = await readFile(filePath);

@@ -14,7 +14,14 @@ export const DMG_FILENAME = "Trace-Installer.dmg";
 export const DMG_PATH = `/downloads/${DMG_FILENAME}`;
 export const BETA_DMG_FILENAME = "Trace-Beta-Installer.dmg";
 export const BETA_DMG_PATH = `/downloads/${BETA_DMG_FILENAME}`;
+/** The thank-you page. Serves HTML, and starts the download from it. */
 export const BETA_DOWNLOAD_ROUTE = "/download-beta-access";
+/**
+ * The bytes, under the page that starts them. Anything linking here gets a
+ * file and no page, so it is the right href for a `download` link and the
+ * wrong one to hand to a person — send them to BETA_DOWNLOAD_ROUTE.
+ */
+export const BETA_DMG_ROUTE = `${BETA_DOWNLOAD_ROUTE}/dmg`;
 export const FULL_ACCESS_DOWNLOAD_ROUTE = "/full-access-request";
 
 export const WAITLIST_SUCCESS_MESSAGE =
