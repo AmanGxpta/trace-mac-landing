@@ -123,6 +123,33 @@ export default async function DownloadBetaAccessPage() {
           </div>
         </Reveal>
 
+        {/* The first-run tour, recorded: what Trace does when it opens for the
+            first time and how to start using it. Self-hosted and muted-free —
+            it has no audio track, so controls are the whole interface. Not
+            autoplaying: unlike the home page's loop, this is something to
+            watch through, four minutes of it, at the viewer's own pace. */}
+        <Reveal className="mt-[54px]">
+          <h2 className="font-sans font-semibold text-[19px] tracking-[-0.015em]">
+            Watch this first
+          </h2>
+          <p className="text-ink-dim text-[15px] leading-[1.65] mt-2 max-w-[62ch] [text-wrap:pretty]">
+            Four minutes on getting started: what Trace does the first time it
+            opens, and how to make it useful from the first day.
+          </p>
+          <div className="mt-[18px] max-w-[900px] rounded-[16px] border border-line2 overflow-hidden bg-[#0b0d10] shadow-[0_40px_90px_-30px_rgba(0,0,0,.85)]">
+            <video
+              className="w-full aspect-[3024/1964] block"
+              controls
+              playsInline
+              preload="metadata"
+              poster="/videos/getting-started-poster.jpg"
+              aria-label="Getting started with Trace"
+            >
+              <source src="/videos/getting-started.mp4" type="video/mp4" />
+            </video>
+          </div>
+        </Reveal>
+
         <Reveal className="mt-[54px]">
           <h2 className="font-sans font-semibold text-[19px] tracking-[-0.015em]">
             While that lands
