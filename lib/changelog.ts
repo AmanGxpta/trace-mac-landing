@@ -18,6 +18,73 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "1.21",
+    date: "2026-12-01",
+    title: "A project's links as tabs, calls that survive a crash, and recall that finds the right answer",
+    changes: [
+      {
+        kind: "new",
+        text: "A project's links open and close as browser tabs. The library header gets a switch that opens the project's links in your front browser window and closes exactly those tabs again. Links can be grouped into named sets (Marketing, Development, Research), each with its own switch, any number of them on at once, and one link can belong to several sets. Links you added are included by default and ones Trace found (ports, Linear, GitHub) are not, with a per-link right-click to change either. The companion walks the whole set as one trip rather than stopping at every tab, and closing a set scans the browser once first, so the tab you are on is never touched.",
+      },
+      {
+        kind: "new",
+        text: "Focus protection is built in. Focus sessions of any length, and the daily Work Mode, close tabs on blocked sites in every browser — your own list plus bundled adult and piracy lists — in Chrome-family browsers and Safari alike.",
+      },
+      {
+        kind: "new",
+        text: "Library documents can be written and edited inside Trace. A Markdown, Mermaid, plain-text or HTML document has a pencil in the viewer (Cmd-E) and an Edit entry in the library menu, with the title editable above the text and a Write/Preview switch for Markdown and diagrams. Changing one line of a plan no longer means opening another app and waiting for a scratch copy to be read back.",
+      },
+      {
+        kind: "new",
+        text: "/project <name> opens any project by name, from the project list or from inside another project. It searches active and archived projects together, lists matches best first with archived ones labelled, and opens on Return or Tab. Switching straight from one project to another now rebuilds the board, so the first project's open subview, overlays and half-typed input no longer follow you.",
+      },
+      {
+        kind: "new",
+        text: "Calls know who they were with. People are named by hand and kept across projects, so \"what did we discuss last month\" can be asked from any folder. Tag the person on the live panel during the call, or answer the \"Who was that call with?\" card afterwards, and every line from the far end is named. Followed calls now keep their full transcript, behind an opt-out in Privacy, and agents can search calls and recordings with trace_search_calls, then play the exact second a quote was said with trace_show_moments. \"Ask an agent\" in a recording's insights sheet starts your preferred agent in the project's folder, already pointed at that recording.",
+      },
+      {
+        kind: "new",
+        text: "A call that was cut off is recovered, and a call that was not recorded is said out loud. A running call keeps a manifest of which segments belong to it, so a crash, a dead battery or a quit no longer deletes the recording as junk on the next launch. While a call runs with nothing recording it, Trace nudges you every three minutes, tells you when a call ended unrecorded, and names the setting to fix (the buffer is off, or auto-record is). Netflix, Prime Video, Hotstar and the like draw black to a recorded display, so Trace offers to switch the buffer off when one is on screen.",
+      },
+      {
+        kind: "new",
+        text: "The canvas maps every directory a project is made of. It drew only the first repository among a project's linked folders; it now runs project, directories, areas, features, with a menu to narrow the map to one directory. Decisions record the directory they were made in and are tied only to commits in that directory, features show only their own directory's decisions, and finished work is committed in the directory the agent worked in rather than always the primary folder.",
+      },
+      {
+        kind: "new",
+        text: "Trace tells you a new version is out. A strip at the top of the project list offers the update check without waiting for your next launch, and dismissing it hides only that version.",
+      },
+      {
+        kind: "new",
+        text: "The /work picker got more useful. Tasks can be sorted by when they were added, newest or oldest first, and the choice is kept. Each row has a bin to delete the task, which asks first because it takes the attachments with it. A done task offers the jump to its agent while that terminal is still open, and declining a completion is now a split button with \"Decline and jump to the agent\". A pending task can be moved to another section from its right-click menu.",
+      },
+      {
+        kind: "new",
+        text: "The inbox can be cleared in one go. Clear all empties exactly the rows the list shows (asking first if it holds proposals, which do not come back), and the per-row cross now says Clear. Agents also get trace_connect_folder to link the folder they are in to a project by name, and the project folder picker can make a new folder.",
+      },
+      {
+        kind: "improved",
+        text: "/recall finds the right answer far more often. Terms are weighted by how rare they are, long text is scored passage by passage, and a question about what someone said needs them in the title or tags, not mentioned in passing. On 26 fresh questions the right decision now comes first 23 times, up from 15. Search covers every decision on record instead of the newest 200, which had stopped in August without saying so. A match carries the passage of the recording that matched, with its time, and agents can ask trace_recall the same question several ways and get one retry on a miss. Each decision keeps a few plain-language ways someone might ask for it.",
+      },
+      {
+        kind: "improved",
+        text: "Agents reach for the Trace library first. In a folder linked to a project, asking for an \"artifact\" used to land in Claude's own artifacts; Trace now says so in its server instructions and in every linked folder's session greeting. The live call panel's role visibly changes the answer, its quick actions can be added, removed and restored, it says why it isn't following a call, and structuring runs on Sonnet 5.5.",
+      },
+      {
+        kind: "improved",
+        text: "Two screens of confusion are gone. The picker's \"Start with\" no longer shows a filled radio for claude above a box for codex, and the locked-out screens open a support mail with your machine id and the first sentence already written. The transcript reader gets its own Dock icon and Cmd-Tab entry while it is open.",
+      },
+      {
+        kind: "fixed",
+        text: "The far end of a browser call is heard. The tap took the first audio process matching the call app, which for Chrome is a main process that plays nothing, so Meet calls were tapped as silence. It now mixes every matching process.",
+      },
+      {
+        kind: "fixed",
+        text: "A dev server's port shows on every project linking its folder, and a running Claude Code session's own port no longer shows up among a project's dev servers, where right-clicking it to kill it would end the session. \"Show Claude session ports\" in the project's config brings them back. The usage page's 5-hour reset no longer swallows the weekly block and claims it resets in 107 hours.",
+      },
+    ],
+  },
+  {
     version: "1.20",
     date: "2026-09-19",
     title: "The documents a project is made of, a recording you can read, and a buffer that records the screen you are on",
